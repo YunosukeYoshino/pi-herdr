@@ -1,172 +1,145 @@
-# pi-herdr
+<div align="center">
+  <img src="docs/banner.png" alt="pi-herdr spawning worker and reviewer panes" width="720" />
+  <h1>pi-herdr</h1>
+  <p><em>Spawn role-based Pi subagents in visible Herdr panes.</em></p>
+  <p>
+    <a href="https://www.npmjs.com/package/@yunosukeyoshino/pi-herdr"><img src="https://img.shields.io/npm/v/@yunosukeyoshino/pi-herdr.svg" alt="npm version" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
+  </p>
+</div>
 
-![pi-herdr](docs/banner.png)
+## Features
 
-`@yunosukeyoshino/pi-herdr` lets Pi delegate work to a child Pi in a neighboring [Herdr](https://herdr.dev) pane. Use it when you want a specialist with its own model, a visible terminal you can watch, and a parent session that keeps its full toolset.
+- Watch delegated work happen. Each child is a real `pi` process in its own Herdr pane.
+- Delegate by role. The built-in `worker` and `reviewer` roles start with different models.
+- Control the lifecycle with three small tools: spawn children, check their status, and send follow-ups.
+- Choose a model for one run, or let role, settings, and parent-session defaults resolve it.
 
 ## Installation
+
+Install [Pi](https://pi.dev) and [Herdr](https://herdr.dev) first. Then install the extension:
 
 ```bash
 pi install npm:@yunosukeyoshino/pi-herdr
 ```
 
-That is the only required package step. The parent `pi` must run **inside a Herdr pane** (`HERDR_ENV=1`) so a sibling pane can be created. [Herdr](https://herdr.dev) itself is a separate install.
+The parent `pi` must run inside a Herdr pane (`HERDR_ENV=1`) so pi-herdr can create a sibling pane.
 
-Git install also works:
+A git install also works:
 
 ```bash
 pi install git:github.com/YunosukeYoshino/pi-herdr
 ```
 
-## Try this first
+## Usage
 
-You do not need to create roles, write config, or learn slash commands. After installing, ask Pi for delegation in plain language:
+The shortest path is the `/herd` command:
+
+```text
+/herd worker fix the README typo
+```
+
+You can also ask in plain language:
 
 ```text
 Have worker implement the current TODOs.
 ```
 
-```text
-Use reviewer to review this diff. Do not implement.
-```
+When Pi delegates, the parent calls `herd_spawn`, splits a Herdr pane, starts a child `pi`, and sends the task. `herd_spawn` waits until the child settles, then returns a unique agent name such as `worker-a1b2c3d4`. It does not return the child's transcript; watch the pane for the live session.
 
-```text
-Have worker fix the README typo.
-```
+| Role       | Use it for       | Default model       |
+| ---------- | ---------------- | ------------------- |
+| `worker`   | Implementation   | `deepseek-v4-flash` |
+| `reviewer` | Code review only | `kimi-k3`           |
 
-That is enough to start.
+Roles are launch profiles with names and models. Their markdown body is not sent to the child, so include behavioral instructions such as "do not implement" in the task itself.
 
-## What happens
+| Tool          | What it does                                   |
+| ------------- | ---------------------------------------------- |
+| `herd_spawn`  | Split a pane, start Pi, and send the task      |
+| `herd_status` | Read the spawned agent's Herdr status and pane |
+| `herd_steer`  | Send a follow-up prompt to a spawned agent     |
 
-Pi is the parent session. A herd child is a real `pi` process in a new Herdr pane, with a model chosen for its role.
+pi-herdr only manages Pi children. It is not a general controller for arbitrary Herdr panes or tabs.
 
-When you ask for a worker or reviewer, the parent calls `herd_spawn`, splits a pane to the right, starts Pi, and sends the task. It returns a unique Herdr agent name such as `worker-a1b2c3d4`. Watch the child in that pane. The parent keeps working in yours.
+## Examples
 
-`herd_spawn` waits until the child settles, then returns the name. It does not return the child's transcript. Look at the pane, or ask the parent to check status or send a follow-up.
-
-Installing the extension does not start a child in the background. It gives Pi a delegation tool. If you want every implementation reviewed, say that in your prompt:
-
-```text
-When you finish implementing, spawn reviewer on the diff before summarizing.
-```
-
-This package is not a general Herdr controller. Other `pi-herdr` packages exist for layout, tab chrome, or transcript mirrors. This one only spawns role-based Pi children.
-
-It can sit next to [`pi-subagents`](https://github.com/nicobailon/pi-subagents). Prefer `herd_spawn` when you want a **visible Herdr pane**. The `subagent` tool is a headless Pi process.
-
-## Good first prompts
-
-These cover most day-to-day use:
+**Implement in a visible pane**
 
 ```text
 Have worker implement this approved plan. Prefer small diffs and verify with tests.
 ```
 
-```text
-Use reviewer to review the current git diff. Report only actionable findings.
-```
+The child starts in the neighboring pane with the `worker` role and its model. The parent returns the generated name, for example `worker-a1b2c3d4`, so you can reference that exact child later.
+
+**Review without implementing**
 
 ```text
-Spawn worker on the failing test in src/parser.test.ts.
+Use reviewer to review the current git diff. Report only actionable findings. Do not implement.
 ```
+
+The `reviewer` role is intended for inspection, not code changes. This is useful when you want implementation and review in separate visible sessions.
+
+**Steer a running child**
 
 ```text
 Tell worker-a1b2c3d4 to add tests too.
 ```
 
+Pi uses `herd_steer` with the name returned by `herd_spawn`. The follow-up appears in the child pane as a new prompt.
+
+**Check progress**
+
 ```text
 What's the status of worker-a1b2c3d4?
 ```
 
-Those are ordinary Pi requests. Pi decides whether to call `herd_spawn`, `herd_steer`, or `herd_status`.
+Pi uses `herd_status` and reports the Herdr state and pane, such as `idle in w1:p2`.
 
-## Common workflows
+**Pin a model for one run**
 
-| Want                    | Ask naturally                                           |
-| ----------------------- | ------------------------------------------------------- |
-| Implement something     | “Have worker implement the current TODOs.”              |
-| Review a diff           | “Use reviewer to review this diff. Do not implement.”   |
-| Follow up               | “Tell worker-a1b2c3d4 to add tests too.”                |
-| Check progress          | “What's the status of worker-a1b2c3d4?”                 |
-| Pin a model for one run | “Spawn worker with model deepseek-v4-pro on this task.” |
+```text
+Spawn worker with model deepseek-v4-pro on this task.
+```
 
-The extension ships with two roles you can use immediately.
+A per-run model overrides the role's default model for that child only.
 
-## Builtin roles in plain English
+**Require review as part of the workflow**
 
-| Role       | Use it when you want...                                  |
-| ---------- | -------------------------------------------------------- |
-| `worker`   | Implementation work. Default model: `deepseek-v4-flash`. |
-| `reviewer` | Code review only. Default model: `kimi-k3`.              |
+```text
+When you finish implementing, spawn reviewer on the diff before summarizing.
+```
 
-A simple rule of thumb: use `worker` to change code, `reviewer` to check it.
+Installing the extension does not start children by itself. If review should always happen, say so in the prompt or project instructions.
 
-## Changing a role's model
+## Configuration
 
-For one run, say the model in the prompt. The parent can pass `model` on `herd_spawn`.
-
-For a persistent override, edit settings:
+Configure model fallbacks in `~/.pi/agent/settings.json`. This example assumes a `scout` role that does not declare a model in frontmatter:
 
 ```json
 {
   "herd": {
     "defaultModel": "deepseek-v4-flash",
     "agentOverrides": {
-      "reviewer": { "model": "kimi-k3" }
+      "scout": { "model": "anthropic/claude-sonnet-4" }
     }
   }
 }
 ```
 
-Use `~/.pi/agent/settings.json`. Model precedence, strongest first:
+Model precedence, strongest first:
 
-1. Per-run `model` on `herd_spawn`
+1. Per-run `model` passed to `herd_spawn`
 2. Role frontmatter `model`
 3. `herd.agentOverrides.<role>.model`
 4. `herd.defaultModel`
 5. The parent session model
 
-## Where running children show up
-
-Children occupy a Herdr pane to the right of the parent. They are live `pi` sessions you can focus, read, and type into.
-
-Ask naturally:
-
-```text
-What's the status of worker-a1b2c3d4?
-```
-
-```text
-Tell worker-a1b2c3d4 to add tests too.
-```
-
-| Tool          | What it does                                        |
-| ------------- | --------------------------------------------------- |
-| `herd_spawn`  | Split a pane, start Pi, send the task               |
-| `herd_steer`  | Send a follow-up prompt to a spawned agent          |
-| `herd_status` | Read Herdr status (`idle`, `working`, `blocked`, …) |
-
-## Direct commands
-
-You do not need this until you want exact syntax.
-
-| Command               | Description                                                  |
-| --------------------- | ------------------------------------------------------------ |
-| `/herd <role> <task>` | Tell the parent to call `herd_spawn` with that role and task |
-
-```text
-/herd worker fix the README typo
-```
-
-```text
-/herd reviewer review the current git diff
-```
+`agentOverrides` only affects roles that do not declare a model in frontmatter. The built-in `worker` and `reviewer` roles do declare models, so use a per-run `model` to override them.
 
 ## Custom roles
 
-Roles are markdown files with YAML frontmatter. Bundled files live in `agents/` at the package root.
-
-Add another role by dropping `agents/<name>.md` next to `index.ts`:
+In a source checkout, roles are markdown files in `agents/`. Add `agents/researcher.md`:
 
 ```markdown
 ---
@@ -175,30 +148,14 @@ model: deepseek-v4-flash
 ---
 ```
 
+Then use it like the built-in roles:
+
+```text
+/herd researcher map the authentication flow
+```
+
 Only `name` and `model` in the frontmatter are read. The markdown body is not sent to the child.
 
-## Structure
+## Related projects
 
-```txt
-.
-  index.ts                 # Pi entry — re-exports src/index.ts
-  src/
-    index.ts               # herd_spawn, herd_steer, herd_status, /herd
-    launch/                # model resolve + pane spawn
-    herdr/                 # herdr CLI adapter
-    config/                # roles + settings.json
-    lib/
-  agents/                  # role markdown (name + model)
-```
-
-Tests live next to the source as `*.test.ts`.
-
-## Development
-
-```bash
-bun test
-```
-
-## License
-
-MIT
+- [`pi-subagents`](https://github.com/nicobailon/pi-subagents) runs headless Pi subagents. Use pi-herdr when you want each child visible in a Herdr pane.
